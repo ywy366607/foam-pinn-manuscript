@@ -324,7 +324,36 @@ PFTA is the core stabilizer that makes physics-informed attention training viabl
 Sigma differentiation still weak (flat 91.6% for all σ) — requires longer training
 or stronger σ conditioning.
 
-### 10.5 Model Configurations
+### 10.5 L3 Wide Ablation: Short Rollout Achieves Sigma Differentiation
+
+**Setup:** L3 strategy (short rollout from φ_IC, stop-grad, no self-training),
+wide config (64×64, d=256, L=4, 8.4M params), 3000 steps, lr=5e-3.
+
+| σ | FD ref | PFTA ret | NoPFTA ret | cos_sim |
+|---|--------|----------|------------|---------|
+| 0.0 | 84% | 92% | 92% | 0.27 |
+| 0.5 | 84% | 92% | 92% | 0.41 |
+| 1.0 | 78% | 91% | 92% | 0.56 |
+| 1.4 | 75% | 90% | 92% | 0.67 |
+| 2.0 | 68% | 89% | 92% | 0.74 |
+
+**Key achievement:** Monotonic sigma differentiation in both retention and cos_sim.
+Training perfectly stable: PDE=0.5-1.1, M_int=0.058, ch_std=0.44 throughout.
+
+**PFTA vs NoPFTA:** |error| = 0.131 vs 0.142 (PFTA slight edge).
+Short rollout stability dominates — both models learn sigma differentiation.
+
+**Remaining gap:** Retention 89-92% vs FD 68-84% — model output magnitude
+still smaller than FD target. Requires longer training or stronger sigma path.
+
+### 10.6 FD+NS Compiled Sweep
+
+- torch.compile on AC+NS step: 4.9× speedup (512 steps/s at 256×256)
+- torch.compile on PINN training: 1.5× speedup (4.6→7.1 steps/s)
+- Triton FD Laplacian: 3.2× faster but 1.4e-2 max error
+- Attention (259 tokens): not bottleneck (<2% of step time), SDPA no benefit
+
+### 10.7 Model Configurations
 
 | Config | Grid | d_model | Layers | Params | GPU |
 |--------|------|---------|--------|--------|-----|
