@@ -287,8 +287,55 @@ experiments. For contact-angle equilibrium, no mass injection is needed.
 - Step 1→200: PDE loss 207→19.5 (10× improvement over v1 at same step count)
 - No collapse, no checkerboard, no smoothing patches needed
 
-### 10.3 Pending
-- Contact angle visualisation (pfta_dit_visualize.py)
+### 10.3 Bug Fixes (quantitatively proven)
+
+**Fix 1: Active-phase Lagrange multiplier**
+- `lam = mean(dF, dim=K)` → `lam = (dF*active).sum(dim=K)/active.sum(dim=K)`
+- Old: wrong bubble volume drift (σ=0.5 went -1%, should grow)
+- Fixed: σ=0.5→102% vs FD 118%, σ=2.0→61% vs FD 65%
+
+**Fix 2: L_IC interface mask**
+- `L_IC = ||v(φ_IC, t=0)||²` → `L_IC = ||(1-M_int)*v(φ_IC, t=0)||²`
+- Old: correct v costs loss 36.3, v=0 costs 0.73 → model chose v=0
+- Fixed (W=5): correct v costs 0.6, v=0 costs 0.73 → model prefers physics
+
+**Fix 3: DO profile IC (not tanh)**
+- Interface width 14.3% (DO) vs 35.8% (tanh)
+- Matches FD solver sweep_contact_angle.py exactly
+
+**Fix 4: Gradient bottleneck in decoder.last_conv**
+- |dw|/|w| = 0.0034%/step @ lr=3e-4 → 3000-step weight change only 1.1×
+- Fixed: lr=5e-3 + 50× initial scaling → ~6× growth over 3000 steps
+
+### 10.4 PFTA Ablation (controlled experiment)
+
+**Setup:** Same architecture, 3000 steps, lr=5e-3, phi_IC rollout only (no self-training).
+
+| Metric | WITH PFTA | WITHOUT PFTA |
+|--------|-----------|--------------|
+| Mean |ret error| vs FD | **0.14** | 1.16 |
+| cos_sim @ σ=2.0 | **0.74** | 0.55 |
+| Training stability (M_int) | 0.058 stable | 0.010-0.038 oscillating |
+| σ=0.0 retention | 91.6% | 359.9% (diverged) |
+
+**Conclusion:** PFTA reduces FD error 8×, prevents training divergence, and produces
+stable interface dynamics. Without PFTA, the model diverges at low σ_GG.
+PFTA is the core stabilizer that makes physics-informed attention training viable.
+Sigma differentiation still weak (flat 91.6% for all σ) — requires longer training
+or stronger σ conditioning.
+
+### 10.5 Model Configurations
+
+| Config | Grid | d_model | Layers | Params | GPU |
+|--------|------|---------|--------|--------|-----|
+| tiny | 64×64 | 64 | 4 | 542K | 0.2GB |
+| wide | 64×64 | 256 | 4 | 8.4M | 0.1GB |
+| small | 128×128 | 128 | 6 | 2.7M | 0.3GB |
+| full | 256×256 | 256 | 8 | ~30M | ~4GB |
+
+### 10.6 Pending
+- Train --wide config for sigma differentiation
+- Contact angle visualisation vs FD benchmark
 - Coalescence gating at σ_GG ≥ 2σ_LG
 - AR head for splitting/T1
 - NS coupling (L_NS) for shape relaxation post-coalescence
