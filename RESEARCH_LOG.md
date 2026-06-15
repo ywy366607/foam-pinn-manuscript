@@ -353,7 +353,45 @@ still smaller than FD target. Requires longer training or stronger sigma path.
 - Triton FD Laplacian: 3.2× faster but 1.4e-2 max error
 - Attention (259 tokens): not bottleneck (<2% of step time), SDPA no benefit
 
-### 10.7 Model Configurations
+### 10.7 PINN Smoothness Advantage vs FD
+
+**FD+NS checkerboard at low resolution:**
+The FFT-based Poisson solver in the NS projection produces pixel-scale
+artifacts at 64×64 due to discrete Fourier modes amplifying high frequencies.
+Replaced with Jacobi iteration solver (poisson_jacobi, 200 iterations) which
+is inherently smooth — each pixel only communicates with 4 neighbours.
+
+**PINN advantage:**
+ConvDecoder weight sharing across space produces naturally smooth v_α
+without any Poisson solver. No FFT, no Jacobi — the smoothness is
+architectural, not algorithmic. This is a genuine advantage of PINN over
+traditional FD solvers at coarse resolutions: the neural network implicitly
+regularizes the solution to be smooth.
+
+### 10.8 AR Head Design: Diffusion + AR for Coalescence
+
+**Principle (Vakili 2020 Eq. 19):**
+Coalescence occurs when film thickness d < η AND disjoining pressure
+Δp^film > Π_disj = q·(σ_LG+σ_LG)/η. The parameter q = σ_GG/(2σ_LG) - 1
+determines the free energy barrier.
+
+**AR architecture:**
+- Diffusion head: predicts v_α = dφ/dt (AC+NS dynamics), continuous evolution
+- AR head: discrete topology changes (bubble add/delete)
+  - Coalescence: token_merged = token_i + token_j, delete token_j
+  - Splitting: token_i → [token_i, token_new], new token from neck features
+  - T1: permute neighbour indices
+- Trigger: AR head takes bubble tokens, predicts p_merge for each pair
+- Training signal: from FD coalescence simulation (run_coalescence.py)
+
+**Unified view:**
+All three phenomena (contact angle, coalescence, splitting) are free energy
+barrier crossings in F[φ]. σ_GG/σ_LG controls barrier height:
+  q > 0 → non-wetting → separate bubbles → contact angle
+  q → 0 → barrier vanishes → coalescence
+  q < 0 → wetting → complete mixing
+
+### 10.9 Model Configurations
 
 | Config | Grid | d_model | Layers | Params | GPU |
 |--------|------|---------|--------|--------|-----|

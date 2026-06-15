@@ -1,0 +1,10 @@
+# Ignore temporary files created through editing, compilation, and linking.
+*~
+*.o
+*.a
+*.dblite
+*.pyc
+*.os
+tmp/
+.DS_Store
+.vscode
